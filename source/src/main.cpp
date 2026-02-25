@@ -201,6 +201,7 @@ void resetfullscreen()
 VARF(fullscreendesktop, 0, 1, 1, if(fullscreen) resetfullscreen());
 
 SVARFP(lang, "en", filterlang(lang, lang));
+VARP(autotranslate, 0, 0, 1);
 
 void writeinitcfg()
 {
@@ -1589,6 +1590,7 @@ int main(int argc, char **argv)
         if(millis>lastflush+60000) { fflush(stdout); lastflush = millis; }
 #endif
         pollautodownloadresponse();
+        poll_translations();
         if(onceauthed && sk)
         {
             onceauthed = false;

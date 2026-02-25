@@ -1849,3 +1849,91 @@ void serverextension(char *ext, char *args)
     else addmsg(SV_EXTENSION, "rsi", ext, n);
 }
 COMMAND(serverextension, "ss");
+
+struct transrequest { string text; int type; string name; };
+static vector<transrequest *> transrequests;
+static vector<char *> transresults;
+static sl_semaphore transsem(0, NULL), translock(1, NULL);
+
+int transworkerthread(void *nop)
+{
+    httpget h;
+    for(;;)
+    {
+        transsem.wait();
+        translock.wait();
+        if(transrequests.empty()) { translock.post(); continue; }
+        transrequest *req = transrequests.remove(0);
+        translock.post();
+
+        extern char *lang;
+        char *encoded = urlencode(req->text);
+        defformatstring(url)("http://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=%s&dt=t&q=%s", lang, encoded);
+        delstring(encoded);
+
+        h.reset();
+        if(h.set_host("translate.googleapis.com"))
+        {
+            if(h.get(url) > 0 && h.datarec.length() > 0)
+            {
+                h.datarec.add('\0');
+                char *res = h.datarec.getbuf();
+                char *p = strstr(res, "[[[\"");
+                if(p)
+                {
+                    p += 4;
+                    char *end = strstr(p, "\",\"");
+                    if(end)
+                    {
+                        *end = '\0';
+                        string out;
+                        char *d = out;
+                        for(char *s = p; *s; s++)
+                        {
+                            if((uchar)*s == 0xC3 && (uchar)s[1] >= 0x80) { *d++ = (uchar)s[1] + 0x40; s++; }
+                            else if((uchar)*s == 0xC2 && (uchar)s[1] >= 0x80) { *d++ = (uchar)s[1]; s++; }
+                            else if((uchar)*s < 0x80) *d++ = *s;
+                        }
+                        *d = '\0';
+                        defformatstring(finalres)("\f9[tr] %s%s \f0%s", req->name, (req->type == SV_TEXT || req->type == SV_TEAMTEXT) ? ":" : "", out);
+                        translock.wait();
+                        transresults.add(newstring(finalres));
+                        translock.post();
+                    }
+                }
+            }
+        }
+        delete req;
+    }
+    return 0;
+}
+
+void addtranslation(const char *text, const char *name, int type)
+{
+    extern int autotranslate;
+    if(!autotranslate || !text || !*text) return;
+    static void *trthread = NULL;
+    if(!trthread) trthread = sl_createthread(transworkerthread, NULL);
+
+    transrequest *req = new transrequest;
+    copystring(req->text, text);
+    copystring(req->name, name);
+    req->type = type;
+    translock.wait();
+    transrequests.add(req);
+    translock.post();
+    transsem.post();
+}
+
+void poll_translations()
+{
+    if(transresults.empty()) return;
+    translock.wait();
+    while(!transresults.empty())
+    {
+        char *res = transresults.remove(0);
+        conoutf("%s", res);
+        delstring(res);
+    }
+    translock.post();
+}

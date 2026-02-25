@@ -445,6 +445,7 @@ void parsemessages(int cn, playerent *d, ucharbuf &p, bool demo = false)
                 {
                     if(m_teammode || team_isspect(player1->team)) conoutf(type == SV_TEAMTEXTME ? "\f1%s %s" : "%s:\f1 %s", colorname(d), highlight(text));
                     else conoutf(type == SV_TEAMTEXTME ? "\f0%s %s" : "%s:\f0 %s", colorname(d), highlight(text));
+                    if(d != player1) addtranslation(text, colorname(d), type);
                 }
                 break;
             }
@@ -462,7 +463,11 @@ void parsemessages(int cn, playerent *d, ucharbuf &p, bool demo = false)
                     getstring(text, p);
                     filtertext(text, text, FTXT__CHAT);
                     if(d->ignored && d->clientrole != CR_ADMIN) clientlogf("ignored: %s%s %s", colorname(d), type == SV_TEXT ? ":" : "", text);
-                    else conoutf(type == SV_TEXTME ? "\f0%s %s" : "%s:\f0 %s", colorname(d), highlight(text));
+                    else
+                    {
+                        conoutf(type == SV_TEXTME ? "\f0%s %s" : "%s:\f0 %s", colorname(d), highlight(text));
+                        if(d != player1) addtranslation(text, colorname(d), type);
+                    }
                 }
                 else return;
                 break;
@@ -479,6 +484,7 @@ void parsemessages(int cn, playerent *d, ucharbuf &p, bool demo = false)
                 else
                 {
                     conoutf("%s (PM):\f9 %s", colorname(s), highlight(text));
+                    if(s != player1) addtranslation(text, colorname(s), type);
                     lastpm = s->clientnum;
                     exechook(HOOK_SP_MP, "onPM", "%d [%s]", s->clientnum, text);
                 }
