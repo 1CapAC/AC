@@ -316,7 +316,7 @@ char *filtertext(char *dst, const char *src, int flags, int len)
     bool insidepointybrackets = false;
     for(int c = *src; c; c = *++src)
     {
-        c &= 0x7F; // 7-bit ascii. not negotiable.
+        c &= 0xFF; // 8-bit ascii.
         pass = false;
         if(trans)
         {
@@ -396,7 +396,7 @@ void filterrichtext(char *dst, const char *src, int len)
     unsigned long ul;
     for(c = *src; c; c = *++src)
     {
-        c &= 0x7F; // 7-bit ascii
+        c &= 0xFF; // 8-bit ascii
         if(c == '\\')
         {
             b = 0;

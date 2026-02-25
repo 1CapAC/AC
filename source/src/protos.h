@@ -543,6 +543,8 @@ extern void listdemos();
 bool requestmasterf(const char *fmt, ...); // for AUTH et al
 
 // clientgame
+extern void addtranslation(const char *text, const char *name, int type);
+extern void poll_translations();
 extern flaginfo flaginfos[2];
 extern entitystats_s clentstats;
 extern mapdim_s clmapdims;
